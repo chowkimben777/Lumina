@@ -31,8 +31,10 @@ final class IslandPanelController {
   private var currentSize = IslandLayout.compactSize
   private var hoverTimer: Timer?
   private var wasPointerInside = false
+  private let statusItem: NSStatusItem
 
   init() {
+    statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     panel = IslandPanel(
       contentRect: NSRect(origin: .zero, size: IslandLayout.panelSize),
       styleMask: [.borderless, .nonactivatingPanel],
@@ -72,6 +74,7 @@ final class IslandPanelController {
     hostingView.autoresizingMask = [.width, .height]
     containerView.addSubview(hostingView)
     panel.contentView = containerView
+    configureStatusItem()
     position()
 
     NotificationCenter.default.addObserver(
@@ -80,7 +83,9 @@ final class IslandPanelController {
       queue: .main
     ) { [weak self] _ in
       Task { @MainActor in
+        self?.model.layoutRevision += 1
         self?.position()
+        self?.statusItem.menu = self?.displayMenu()
       }
     }
 
@@ -91,6 +96,72 @@ final class IslandPanelController {
 
   func show() {
     panel.orderFrontRegardless()
+  }
+
+  private func configureStatusItem() {
+    statusItem.button?.image = NSImage(
+      systemSymbolName: "sparkle", accessibilityDescription: "Lumina")
+    statusItem.button?.imagePosition = .imageOnly
+    statusItem.menu = displayMenu()
+  }
+
+  private func displayMenu() -> NSMenu {
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    menu.addItem(withTitle: "Lumina", action: nil, keyEquivalent: "").isEnabled = false
+    menu.addItem(.separator())
+
+    let automatic = menu.addItem(
+      withTitle: "自动（内置刘海显示器）",
+      action: #selector(selectAutomaticDisplay),
+      keyEquivalent: ""
+    )
+    automatic.target = self
+    automatic.state = IslandDisplayTarget.shared.selectedScreenNumber == nil ? .on : .off
+
+    let displays = NSMenu(title: "显示器")
+    for screen in NSScreen.screens {
+      guard screen.displayNumber != nil else { continue }
+      let item = displays.addItem(
+        withTitle: screen.luminaDisplayName,
+        action: #selector(selectDisplay(_:)),
+        keyEquivalent: ""
+      )
+      item.target = self
+      item.representedObject = screen.displayNumber
+      item.state =
+        IslandDisplayTarget.shared.selectedScreenNumber == screen.displayNumber ? .on : .off
+    }
+    let displaysItem = menu.addItem(withTitle: "显示器", action: nil, keyEquivalent: "")
+    displaysItem.submenu = displays
+
+    menu.addItem(.separator())
+    let quit = menu.addItem(withTitle: "退出 Lumina", action: #selector(quit), keyEquivalent: "q")
+    quit.target = self
+    return menu
+  }
+
+  @objc private func selectAutomaticDisplay() {
+    IslandDisplayTarget.shared.selectAutomatically()
+    applyDisplaySelection()
+  }
+
+  @objc private func selectDisplay(_ sender: NSMenuItem) {
+    guard let displayNumber = sender.representedObject as? NSNumber,
+      let screen = NSScreen.screens.first(where: { $0.displayNumber == displayNumber })
+    else { return }
+    IslandDisplayTarget.shared.select(screen)
+    applyDisplaySelection()
+  }
+
+  @objc private func quit() {
+    NSApp.terminate(nil)
+  }
+
+  private func applyDisplaySelection() {
+    model.layoutRevision += 1
+    position()
+    statusItem.menu = displayMenu()
   }
 
   private func updateInteractionSize(to size: CGSize) {

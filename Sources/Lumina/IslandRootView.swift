@@ -36,6 +36,7 @@ struct IslandRootView: View {
   }
 
   var body: some View {
+    let _ = model.layoutRevision
     islandBody
       .contentShape(Rectangle())
       .animation(
@@ -51,6 +52,7 @@ struct IslandRootView: View {
         onPresentationChange(presentation)
       }
       .onChange(of: model.preferredCompactStatus) { _, _ in onSizeChange(size) }
+      .onChange(of: model.layoutRevision) { _, _ in onSizeChange(size) }
       .contextMenu {
         Button("退出 Lumina") { NSApp.terminate(nil) }
       }

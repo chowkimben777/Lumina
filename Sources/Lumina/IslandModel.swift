@@ -64,21 +64,20 @@ enum AICompletionSource: String, Equatable, Hashable {
   }
 }
 
+@MainActor
 enum IslandLayout {
   static let compactSideWidth: CGFloat = 72
   static let topAttachmentOverscan: CGFloat = 4
 
   static var notchScreen: NSScreen? {
-    NSScreen.screens.first {
-      $0.auxiliaryTopLeftArea != nil && $0.auxiliaryTopRightArea != nil
-    } ?? NSScreen.main ?? NSScreen.screens.first
+    IslandDisplayTarget.shared.selectedScreen
   }
 
   static var notchWidth: CGFloat {
     guard let screen = notchScreen,
       let leftArea = screen.auxiliaryTopLeftArea,
       let rightArea = screen.auxiliaryTopRightArea
-    else { return 185 }
+    else { return 200 }
     return max(140, rightArea.minX - leftArea.maxX)
   }
 
@@ -130,6 +129,7 @@ enum IslandLayout {
 final class IslandModel {
   var presentation: IslandPresentation = .compact
   var showsPresentationContent = true
+  var layoutRevision = 0
   let clipboard = ClipboardHistoryStore()
   let focus = FocusTimerModel()
   let media = MediaNowPlayingModel()
