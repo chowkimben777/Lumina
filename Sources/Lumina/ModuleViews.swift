@@ -1,6 +1,226 @@
 import AppKit
 import SwiftUI
 
+struct TodoModuleView: View {
+  @Environment(IslandModel.self) private var model
+  @State private var draftTitle = ""
+  @State private var selectedCategory = "未分类"
+  @State private var isAddingCategory = false
+  @State private var categoryName = ""
+
+  var body: some View {
+    VStack(spacing: 10) {
+      HStack(spacing: 8) {
+        Text("待办事项")
+          .font(.system(size: 12, weight: .semibold))
+        Spacer()
+      }
+
+      HStack(spacing: 7) {
+        ZStack(alignment: .leading) {
+          TextField("", text: $draftTitle)
+            .textFieldStyle(.plain)
+            .foregroundStyle(.white)
+            .tint(.mint)
+            .onSubmit(addItem)
+
+          if draftTitle.isEmpty {
+            Text("写下一件要做的事")
+              .font(.system(size: 12))
+              .foregroundStyle(.white.opacity(0.42))
+              .allowsHitTesting(false)
+          }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+        .background(
+          .white.opacity(0.09), in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+        )
+
+        Button(action: addItem) {
+          Image(systemName: "plus")
+            .frame(width: 36, height: 34)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.black)
+        .background(.mint, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .disabled(draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        .help("添加待办")
+      }
+
+      categoryPicker
+
+      if model.todos.items.isEmpty {
+        ContentUnavailableView(
+          "还没有待办",
+          systemImage: "checklist",
+          description: Text("写下第一件要完成的事")
+        )
+      } else {
+        ScrollView {
+          LazyVStack(spacing: 5) {
+            ForEach(model.todos.usedCategories, id: \.self) { category in
+              categorySection(category)
+            }
+          }
+        }
+        .scrollIndicators(.hidden)
+      }
+    }
+    .padding(.horizontal, 14)
+    .foregroundStyle(.white)
+  }
+
+  private var categoryPicker: some View {
+    VStack(alignment: .leading, spacing: 7) {
+      ScrollView(.horizontal) {
+        HStack(spacing: 6) {
+          ForEach(model.todos.allCategories, id: \.self) { category in
+            Button {
+              selectedCategory = category
+            } label: {
+              Text(category)
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(selectedCategory == category ? .black : .white.opacity(0.78))
+            .background(
+              selectedCategory == category ? .mint : .white.opacity(0.075),
+              in: Capsule(style: .continuous)
+            )
+          }
+
+          Button {
+            categoryName = ""
+            isAddingCategory = true
+          } label: {
+            Image(systemName: "plus")
+              .font(.system(size: 10, weight: .bold))
+              .frame(width: 28, height: 26)
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(.white.opacity(0.82))
+          .background(.white.opacity(0.075), in: Capsule(style: .continuous))
+          .help("新建分类")
+        }
+      }
+      .scrollIndicators(.hidden)
+
+      if isAddingCategory {
+        HStack(spacing: 7) {
+          TextField("输入分类名称", text: $categoryName)
+            .textFieldStyle(.plain)
+            .foregroundStyle(.white)
+            .tint(.mint)
+            .padding(.horizontal, 9)
+            .frame(height: 30)
+            .background(
+              .white.opacity(0.09), in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .onSubmit(saveCategory)
+
+          Button(action: saveCategory) {
+            Image(systemName: "checkmark")
+              .frame(width: 30, height: 30)
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(.black)
+          .background(.mint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+          .disabled(categoryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+          Button {
+            isAddingCategory = false
+          } label: {
+            Image(systemName: "xmark")
+              .frame(width: 30, height: 30)
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(.white.opacity(0.8))
+        }
+      }
+    }
+  }
+
+  private func categorySection(_ category: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(category)
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundStyle(.secondary)
+        .padding(.leading, 4)
+
+      ForEach(model.todos.items.filter { $0.category == category }) { item in
+        todoRow(item)
+      }
+    }
+  }
+
+  private func todoRow(_ item: TodoItem) -> some View {
+    HStack(spacing: 8) {
+      Button {
+        model.todos.toggle(item)
+      } label: {
+        Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+          .font(.system(size: 16, weight: .medium))
+          .foregroundStyle(item.isCompleted ? .mint : .white.opacity(0.64))
+          .frame(width: 32, height: 32)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .help(item.isCompleted ? "标记为未完成" : "完成待办")
+
+      Text(item.title)
+        .font(.system(size: 12, weight: .medium))
+        .strikethrough(item.isCompleted, color: .white.opacity(0.44))
+        .foregroundStyle(item.isCompleted ? Color.white.opacity(0.42) : Color.white.opacity(0.92))
+        .lineLimit(1)
+
+      if item.category != "未分类" {
+        Text(item.category)
+          .font(.system(size: 9, weight: .semibold))
+          .lineLimit(1)
+          .foregroundStyle(.mint.opacity(0.9))
+          .padding(.horizontal, 6)
+          .frame(height: 18)
+          .background(.mint.opacity(0.12), in: Capsule(style: .continuous))
+      }
+
+      Spacer(minLength: 0)
+
+      Button(role: .destructive) {
+        model.todos.delete(item)
+      } label: {
+        Image(systemName: "trash")
+          .frame(width: 34, height: 32)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .foregroundStyle(.red.opacity(0.82))
+      .help("删除待办")
+    }
+    .padding(.horizontal, 6)
+    .padding(.vertical, 4)
+    .background(
+      .white.opacity(item.isCompleted ? 0.035 : 0.065),
+      in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+    )
+  }
+
+  private func addItem() {
+    model.todos.add(title: draftTitle, category: selectedCategory)
+    draftTitle = ""
+  }
+
+  private func saveCategory() {
+    guard let category = model.todos.addCategory(name: categoryName) else { return }
+    selectedCategory = category
+    categoryName = ""
+    isAddingCategory = false
+  }
+}
+
 struct ClipboardModuleView: View {
   @Environment(IslandModel.self) private var model
 

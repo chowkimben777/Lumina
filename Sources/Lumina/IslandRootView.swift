@@ -305,14 +305,14 @@ private struct ExpandedIslandView: View {
     case .media:
       MediaStatusRow()
     case .idle:
-      HStack(spacing: 12) {
+      HStack(spacing: 11) {
         Image(systemName: "sparkles")
           .font(.system(size: 18, weight: .medium))
           .foregroundStyle(.cyan)
         VStack(alignment: .leading, spacing: 2) {
-          Text("准备好了")
+          Text("Lumina")
             .font(.system(size: 14, weight: .semibold))
-          Text("选择一个功能开始")
+          Text("剪贴板、专注、提醒与待办")
             .font(.system(size: 11))
             .foregroundStyle(.secondary)
         }
@@ -380,6 +380,7 @@ private struct ModuleIslandView: View {
 
         Group {
           switch module {
+          case .todo: TodoModuleView()
           case .clipboard: ClipboardModuleView()
           case .focus: FocusModuleView()
           case .reminder: ReminderModuleView()

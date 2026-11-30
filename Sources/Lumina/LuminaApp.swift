@@ -173,9 +173,10 @@ final class IslandPanelController {
   private func updateFocusPolicy(for presentation: IslandPresentation) {
     // Automatic status and reminder popups must remain transparent to the
     // foreground app's keyboard handling. Editing a reminder is deliberate.
-    if case .module(.reminder) = presentation {
+    switch presentation {
+    case .module(.reminder), .module(.todo):
       panel.allowsKeyFocus = true
-    } else {
+    default:
       panel.allowsKeyFocus = false
       panel.makeFirstResponder(nil)
     }

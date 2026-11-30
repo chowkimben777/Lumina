@@ -4,6 +4,7 @@ import SwiftUI
 
 enum IslandModule: String, CaseIterable, Identifiable, Hashable {
   case clipboard
+  case todo
   case focus
   case reminder
 
@@ -11,6 +12,7 @@ enum IslandModule: String, CaseIterable, Identifiable, Hashable {
 
   var title: String {
     return switch self {
+    case .todo: "待办"
     case .clipboard: "剪贴板"
     case .focus: "专注"
     case .reminder: "提醒"
@@ -19,6 +21,7 @@ enum IslandModule: String, CaseIterable, Identifiable, Hashable {
 
   var symbol: String {
     switch self {
+    case .todo: "checklist"
     case .clipboard: "clipboard"
     case .focus: "timer"
     case .reminder: "bell"
@@ -131,6 +134,7 @@ final class IslandModel {
   var showsPresentationContent = true
   var layoutRevision = 0
   let clipboard = ClipboardHistoryStore()
+  let todos = TodoStore()
   let focus = FocusTimerModel()
   let media = MediaNowPlayingModel()
   let reminders = ReminderStore()
